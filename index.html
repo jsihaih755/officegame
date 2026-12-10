@@ -1003,7 +1003,7 @@
           · <b>对子</b>：掷出对子可再掷一次；连续三次对子直接进北极（不走第三次的点数）。<br>
           · <b>买地 / 拍卖</b>：停在无主地产上可按标价购买，或放弃由银行拍卖（起拍 10 元，每次加价至少 1 元，所有人可竞价）。<br>
           · <b>租金</b>：集齐同色组后空地租金翻倍；盖房后按房屋等级收租。车站按持有数量收 25 / 50 / 100 / 200 元；水电按骰子点数 ×4（集齐两家 ×10）。<br>
-          · <b>盖房规则</b>（对局设置里选，开局后锁定）：经典版须集齐同色才能盖房，同色房屋数差距不能超过 1 栋；快速版不用集齐同色，只有最终落点刚好停在自己的房产上才能在该房产加盖（掷骰或抽卡移动途中经过自己的房产不触发），但刚买下的房产当回合不能加盖，之后再次停在上面才能加盖。停在自己的地产上提示加盖时，一次落点最多加盖一栋，自己同色系的房产会高亮并显示当前栋数，能盖的标「可盖」。两种规则都是 4 栋房可升酒店，全场共 32 栋房、12 座酒店，盖完为止。<br>
+          · <b>盖房规则</b>（对局设置里选，开局后锁定）：经典版须集齐同色才能盖房，同色房屋数差距不能超过 1 栋；快速版不用集齐同色，只有最终落点刚好停在自己的房产上才能在该房产加盖（掷骰或抽卡移动途中经过自己的房产不触发），但刚买下的房产当回合不能加盖，之后再次停在上面才能加盖。停在自己的地产上提示加盖时，一次落点最多加盖一栋，且只能加盖当前停靠的那块地，不能在同色其他地上加盖；关掉弹窗再打开资产管理也不能多盖，机器人和联机客人同样受限。自己同色系的房产会高亮并显示当前栋数，只有当前停靠的那块标「可盖」。两种规则都是 4 栋房可升酒店，全场共 32 栋房、12 座酒店，盖完为止。<br>
           · <b>抵押</b>：只能抵押给银行，得原价一半，抵押期间不收租；赎回需付抵押金 + 10% 利息。卖房给银行得盖房成本一半（经典版须均匀卖）。<br>
           · <b>北极（监狱）</b>：踩「去北极」、连掷三次对子或抽卡会被送进北极。狱中每回合掷骰，点数 ≥10 出狱并按点数走；也可交 50 元保释或用出狱卡后正常掷骰；连续 3 回合没掷出，强制交 50 元后出狱并按刚掷的点数走。狱中仍可收租（经典版也可盖房）。<br>
           · <b>机会 / 命运</b>：各 16 张，抽到立即执行，执行完放回牌堆底部（出狱卡留到使用为止）。免费停车无奖励。<br>
@@ -4460,8 +4460,12 @@ async function shareInvite(gameKey, gameLabel, code){
    Popups are small and dock over the right operation panel (the
    bottom zone when stacked), never over the board. Landing on
    your own property allows at most one building per landing,
-   with your same-colour properties highlighted (house counts,
-   可盖 on the buildable ones) while you decide. Dice, steps,
+   and only on the exact property you stopped on — never on
+   another property of the same colour — enforced for humans,
+   bots and remote guests alike, even if the popup is closed
+   and 资产管理 reopened. Your same-colour properties are
+   highlighted (house counts, 可盖 only on the landed one)
+   while you decide. Dice, steps,
    buying, building, rent, cards, jail and victory have synth
    sound effects behind the 音效 mute switch. */
 (function(){
@@ -4929,11 +4933,12 @@ async function shareInvite(gameKey, gameLabel, code){
         : "现金 " + (interactive && p ? p.cash + " 元" : cashLabel(pi)) +
           " · 银行还剩房屋 " + G.bankHouses + " 栋、酒店 " + G.bankHotels + " 座" +
           (p && p.jailCards ? " · 出狱卡 " + p.jailCards + " 张" : "") + "。" +
-          (isFastBuild()
-            ? (spec.buildPos != null && BOARD[spec.buildPos]
-              ? "快速版：你在自己的「" + BOARD[spec.buildPos].name + "」，不用集齐同色，可在此加盖。"
-              : "快速版：只有停在自己的地产上时才能加盖，经过不触发。")
-            : "经典版：盖房须集齐同色且均匀建造。") +
+          (spec.buildPos != null && BOARD[spec.buildPos]
+            ? "本次落点只能加盖当前停靠的「" + BOARD[spec.buildPos].name + "」，同色其他地产不能加盖。" +
+              (isFastBuild() ? "快速版不用集齐同色。" : "经典版仍须集齐同色且均匀建造。")
+            : isFastBuild()
+              ? "快速版：只有停在自己的地产上时才能加盖，经过不触发。"
+              : "经典版：盖房须集齐同色且均匀建造。") +
           (spec.buildLimit
             ? (spec.buildLimitUsed ? "本次落点已加盖一栋，不能再加盖。" : "本次落点最多加盖一栋。")
             : "")));
@@ -5101,7 +5106,7 @@ async function shareInvite(gameKey, gameLabel, code){
       highlight:G.highlight ? { pi:G.highlight.pi, pos:G.highlight.pos,
         can:groupCells(BOARD[G.highlight.pos].group).filter(i =>
           G.props[i].owner === G.highlight.pi &&
-          buildCheck(G.highlight.pi, i, isFastBuild() ? G.highlight.pos : null) === "") } : null,
+          buildCheck(G.highlight.pi, i, G.highlight.pos) === "") } : null,
       landingBuild:G.landingBuild || null,
       chanceCount:G.chanceDeck.length, communityCount:G.communityDeck.length,
       lastDiceSum:G.lastDiceSum, dice:G.dice || [3, 4], status:statusEl.textContent
@@ -5172,7 +5177,7 @@ async function shareInvite(gameKey, gameLabel, code){
           BOARD[i].group === BOARD[hl.pos].group && st.owner === hl.pi;
         const canBuild = isHl && (Array.isArray(hl.can)
           ? hl.can.includes(i)
-          : buildCheck(hl.pi, i, isFastBuild() ? hl.pos : null) === "");
+          : buildCheck(hl.pi, i, hl.pos) === "");
         if(isHl) d.classList.add("build-hl");
         if(canBuild) d.classList.add("can-build");
         if(st.mortgaged){ d.classList.add("mortgaged"); houses.style.display = "block"; houses.textContent = "抵押中"; }
@@ -5398,15 +5403,23 @@ async function shareInvite(gameKey, gameLabel, code){
   function markJustBought(i){
     if(isFastBuild()) G.props[i].justBought = true;
   }
-  /* one landing, one building: landing on your own property (or
-     completing a set on the landing purchase) opens a build window
-     for that player; building once inside it uses it up, and the
-     window only resets on the next roll or turn change — so closing
-     the prompt and reopening 资产管理 cannot build a second one.
-     While the prompt is up, G.highlight lights the player's own
-     same-colour properties with their house counts. Classic
-     building away from a landing (asset management before rolling)
-     is not a landing window and keeps the classic rules. */
+  /* one landing, one building, on the landed cell only: landing
+     on your own property (or completing a set on the landing
+     purchase) opens a build window for that player, tied to the
+     exact cell stopped on. Inside the window buildCheck allows
+     building ONLY on that cell — never on another property of
+     the same colour — and building once uses the window up; it
+     only resets on the next roll or turn change, so closing the
+     prompt and reopening 资产管理 cannot build a second one or
+     build elsewhere. The check reads G.landingBuild itself, so
+     every entry point is covered the same way: the landing
+     prompt, the panel 资产管理 button, bot builds and remote
+     guests (host-validated). While the prompt is up, G.highlight
+     lights the player's own same-colour properties with their
+     house counts, but only the landed cell is marked 可盖.
+     Classic building away from a landing (asset management
+     before rolling, in jail) is not a landing window and keeps
+     the classic rules. */
   function beginLandingBuild(pi, pos){
     G.landingBuild = { pi:pi, pos:pos, used:false };
     if(BOARD[pos] && BOARD[pos].type === "prop") G.highlight = { pi:pi, pos:pos };
@@ -5424,10 +5437,18 @@ async function shareInvite(gameKey, gameLabel, code){
     const cell = BOARD[i], st = G.props[i];
     if(cell.type !== "prop") return "车站和水电不能盖房。";
     if(st.owner !== pi) return "不是你的地产。";
-    if(G.landingBuild && G.landingBuild.pi === pi && G.landingBuild.used)
+    /* an open landing window binds building to the landed cell:
+       checked here, from G.landingBuild itself, so no caller
+       (prompt, asset popup, bot, remote guest) can bypass it by
+       passing a different position or none at all */
+    const lb = (G.landingBuild && G.landingBuild.pi === pi) ? G.landingBuild : null;
+    if(lb && lb.used)
       return "本次落点已加盖一栋，不能再加盖。";
+    if(lb && i !== lb.pos)
+      return "只能加盖当前停靠的「" + BOARD[lb.pos].name + "」，同色其他地产不能加盖。";
     if(isFastBuild()){
-      if(i !== fastLandingPos) return "快速版：只有停在自己的地产上时才能加盖，经过不触发。";
+      if(i !== (lb ? lb.pos : (fastLandingPos != null ? fastLandingPos : null)))
+        return "快速版：只有停在自己的地产上时才能加盖，经过不触发。";
       if(st.justBought) return "快速版：刚买下的房产本回合不能加盖，之后再次停在上面才能加盖。";
       if(st.mortgaged) return "抵押中，先赎回。";
     } else {
@@ -5445,6 +5466,10 @@ async function shareInvite(gameKey, gameLabel, code){
     return "";
   }
   function buildOn(pi, i){
+    /* last line of defence: never build where buildCheck forbids
+       it (wrong cell for the landing, second build on one
+       landing, fast mode away from the landing cell…) */
+    if(buildCheck(pi, i) !== "") return;
     const cell = BOARD[i], st = G.props[i], cost = GROUPS[cell.group].house;
     transferCash(pi, -1, cost, null);
     if(st.houses === 4){ st.houses = 0; st.hotel = true; G.bankHouses += 4; G.bankHotels -= 1; }
@@ -5518,7 +5543,11 @@ async function shareInvite(gameKey, gameLabel, code){
   function assetSpec(pi, mode2, debt, buildPos){
     const p = G.players[pi];
     return { kind:"asset", mode2:mode2, debt:debt || null, playerName:p.name,
-      buildPos: buildPos != null ? buildPos : null,
+      /* default to the open landing window's cell, so a popup
+         reopened via 资产管理 still shows (and enforces) the
+         landed-cell-only rule even when the caller passed none */
+      buildPos: buildPos != null ? buildPos :
+        (G.landingBuild && G.landingBuild.pi === pi ? G.landingBuild.pos : null),
       buildLimit: !!(G.landingBuild && G.landingBuild.pi === pi),
       buildLimitUsed: !!(G.landingBuild && G.landingBuild.pi === pi && G.landingBuild.used),
       canPay: mode2 === "debt" ? p.cash >= debt.amount : false,
@@ -5850,14 +5879,19 @@ async function shareInvite(gameKey, gameLabel, code){
     if(isFastBuild()) return;
     if(!setDone) return;
     /* completing the set on this landing opens the one-building
-       window too, with the same-colour highlight while deciding */
+       window too, with the same-colour highlight while deciding.
+       A set completed away from the cell (an auction win) opens
+       no window: building stays limited to a cell the player
+       actually stops on, and the current player's own landing
+       window is never overwritten by someone else's win. */
+    if(!landedHere) return;
     beginLandingBuild(pi, i);
     if(isDecider(G.players[pi]) && buildableCells(pi).length){
       render();
       const choice = await popup("集齐" + GROUPS[cell.group].name,
-        ["你已集齐" + GROUPS[cell.group].name + "：空地租金翻倍，现在可以盖房（每栋 " + GROUPS[cell.group].house + " 元，须均匀建造；这次最多加盖一栋，同色房产已高亮并标出栋数，能盖的标「可盖」）。"],
+        ["你已集齐" + GROUPS[cell.group].name + "：空地租金翻倍，现在可以盖房（每栋 " + GROUPS[cell.group].house + " 元，须均匀建造；本次落点最多加盖一栋，且只能加盖当前停靠的「" + cell.name + "」，同色其他地产不能加盖，同色房产已高亮并标出栋数，能盖的标「可盖」）。"],
         [{ label:"现在盖房", value:"build", primary:true }, { label:"稍后再说", value:"later" }], pi);
-      if(choice === "build") await assetModal(pi, "normal");
+      if(choice === "build") await assetModal(pi, "normal", null, i);
     } else if(!isDecider(G.players[pi]) && buildableCells(pi).length){
       render();
       await pace(500);
@@ -5974,7 +6008,7 @@ async function shareInvite(gameKey, gameLabel, code){
             if(isDecider(p)){
               const choice = await popup("自己的地产",
                 ["你停在自己的「" + cell.name + "」。快速版不用集齐同色，现在就可以加盖（每栋 " +
-                 GROUPS[cell.group].house + " 元，4 栋可升酒店；本次落点最多加盖一栋，同色房产已高亮并标出栋数，能盖的标「可盖」），要现在加盖吗？"],
+                 GROUPS[cell.group].house + " 元，4 栋可升酒店；本次落点最多加盖一栋，且只能加盖当前停靠的这块地，同色其他地产不能加盖，同色房产已高亮并标出栋数，能盖的标「可盖」），要现在加盖吗？"],
                 [{ label:"现在加盖", value:"build", primary:true }, { label:"不用", value:"later" }], pi);
               if(choice === "build") await assetModal(pi, "normal", null, i);
             } else {
@@ -5985,19 +6019,23 @@ async function shareInvite(gameKey, gameLabel, code){
             render();
           } else await pace(400);
         } else {
+          /* the one-building window opens on landing on your own
+             property (props only — stopping on your own station /
+             utility opens no window), even if building is not
+             possible right now (e.g. cash short until something
+             is mortgaged); the highlight only shows when a build
+             prompt is offered. The window is opened BEFORE
+             buildableCells is computed, so the check already
+             limits building to the landed cell alone. */
+          if(cell.type === "prop") beginLandingBuild(pi, i);
           const canBuild = buildableCells(pi).length > 0;
-          /* the one-building window opens on any own-property
-             landing, even if building is not possible right now
-             (e.g. cash short until something is mortgaged); the
-             highlight only shows when a build prompt is offered */
-          beginLandingBuild(pi, i);
           if(canBuild) render();
           else clearBuildHighlight(pi, i);
           if(isDecider(p) && canBuild){
             const choice = await popup("自己的地产",
-              ["你停在自己的「" + cell.name + "」。你有可盖房的同色组，要现在盖房吗？本次落点最多加盖一栋，同色房产已高亮并标出栋数，能盖的标「可盖」。"],
+              ["你停在自己的「" + cell.name + "」。本次落点最多加盖一栋，且只能加盖当前停靠的「" + cell.name + "」，同色其他地产不能加盖，同色房产已高亮并标出栋数，能盖的标「可盖」。要现在盖房吗？"],
               [{ label:"打开资产管理", value:"build", primary:true }, { label:"不用", value:"later" }], pi);
-            if(choice === "build") await assetModal(pi, "normal");
+            if(choice === "build") await assetModal(pi, "normal", null, i);
           } else await pace(400);
           if(canBuild){
             clearBuildHighlight(pi, i);
@@ -6088,7 +6126,10 @@ async function shareInvite(gameKey, gameLabel, code){
   }
   /* fast mode: bots build only on a cell they finally land on
      (fastLandingPos); the turn-start/end calls pass nothing and
-     only redeem. Classic builds anywhere the set allows. */
+     only redeem. While a landing window is open, buildCheck
+     limits bots to that window's cell and one building, exactly
+     like humans; away from a landing, classic builds anywhere
+     the set allows. */
   function botBuild(pi, fastLandingPos){
     const p = G.players[pi], diff = botDiff();
     const reserve = diff === "easy" ? 260 : diff === "hard" ? 80 : 160;
